@@ -1,0 +1,38 @@
+# Earshot sensor, installed layout.
+#
+# /opt/earshot/releases/<version>/   release code
+# /opt/earshot/current               symlink to the running release
+# /opt/earshot/venv                  Python environment shared by releases
+# /var/lib/earshot                   configuration, identity, database, logs
+#
+# Exit code 75 means a signed update was installed or the console unenrolled
+# the sensor. Restart=always brings it back on the new code or in standalone
+# mode.
+
+[Unit]
+Description=Earshot RF sensor
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=earshot
+Group=earshot
+SupplementaryGroups=plugdev dialout
+Environment=EARSHOT_VENV=/opt/earshot/venv
+Environment=EARSHOT_DATA=/var/lib/earshot
+ExecStart=/opt/earshot/venv/bin/python /opt/earshot/current/earshot_sensor.py --data-dir /var/lib/earshot
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/earshot /opt/earshot
+DeviceAllow=char-usb_device rw
+DevicePolicy=closed
+
+[Install]
+WantedBy=multi-user.target

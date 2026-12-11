@@ -1,0 +1,8 @@
+.venv/
+data/
+dist/
+wheels/
+__pycache__/
+*.pyc
+.pytest_cache/
+earshot_release.key
