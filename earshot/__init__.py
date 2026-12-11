@@ -23,4 +23,44 @@
 
 """Earshot sensor."""
 
-SENSOR_VERSION = "2.0.0"
+import subprocess
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parent.parent
+
+# Name of the file that pins the commit in an installed release, which has no
+# .git directory. Written by deploy/install.sh and tools/release.py.
+COMMIT_FILE = "COMMIT"
+
+# Length of the commit id used as the version, matching what GitHub shows.
+SHORT_LENGTH = 7
+
+
+def _git(*args: str) -> str:
+    result = subprocess.run(["git", "-C", str(_ROOT)] + list(args), capture_output=True,
+                            text=True, timeout=5, check=True)
+    return result.stdout.strip()
+
+
+def _version() -> str:
+    """The commit this code was built from, as its short id.
+
+    An installed release reads the COMMIT file stamped at install time. A git
+    checkout asks git, and marks the version dirty when the working tree has
+    uncommitted changes, so a sensor running edited code never reports itself
+    as a published commit.
+    """
+    stamp = _ROOT / COMMIT_FILE
+    if stamp.is_file():
+        value = stamp.read_text(encoding="utf-8").strip()
+        if value:
+            return value[:SHORT_LENGTH]
+    try:
+        commit = _git("rev-parse", "--short={0}".format(SHORT_LENGTH), "HEAD")
+        dirty = _git("status", "--porcelain", "--untracked-files=no")
+        return commit + ("-dirty" if dirty else "")
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+SENSOR_VERSION = _version()

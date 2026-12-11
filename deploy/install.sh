@@ -31,12 +31,26 @@ fi
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT=/opt/earshot
 DATA=/var/lib/earshot
-VERSION="$(python3 -c "import sys; sys.path.insert(0, '$SRC'); from earshot import SENSOR_VERSION; print(SENSOR_VERSION)")"
+# The version is the commit the code was built from. A checkout asks git. An
+# extracted release carries the COMMIT file stamped when it was packaged.
+if [[ -d "$SRC/.git" ]]; then
+    COMMIT="$(git -C "$SRC" rev-parse HEAD)"
+    if [[ -n "$(git -C "$SRC" status --porcelain --untracked-files=no)" ]]; then
+        echo "[install] the checkout has uncommitted changes, commit or stash them first" >&2
+        exit 1
+    fi
+elif [[ -f "$SRC/COMMIT" ]]; then
+    COMMIT="$(tr -d '[:space:]' < "$SRC/COMMIT")"
+else
+    echo "[install] cannot determine the commit, install from a git checkout or a release" >&2
+    exit 1
+fi
+VERSION="${COMMIT:0:7}"
 
 echo "[install] Earshot sensor $VERSION from $SRC"
 
 apt-get update -qq
-apt-get install -y -qq hackrf python3 python3-venv chrony >/dev/null
+apt-get install -y -qq hackrf python3 python3-venv chrony git >/dev/null
 
 id earshot >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/nologin earshot
 for group in plugdev dialout; do
@@ -53,6 +67,7 @@ if [[ -d "$RELEASE" ]]; then
 fi
 mkdir -p "$RELEASE"
 tar -C "$SRC" --exclude=.git --exclude=.venv --exclude=data --exclude=dist -cf - . | tar -C "$RELEASE" -xf -
+echo "$COMMIT" > "$RELEASE/COMMIT"
 chown -R earshot:earshot "$RELEASE"
 ln -sfn "releases/$VERSION" "$ROOT/.current.new"
 mv -Tf "$ROOT/.current.new" "$ROOT/current"

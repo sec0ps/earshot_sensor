@@ -4,7 +4,7 @@ Earshot is a passive RF (radio frequency) intrusion detection sensor built on th
 
 The sensor is open source under the MIT License and ships in the Red Cell Security va-pt toolkit. The console is a separate commercial product.
 
-Earshot replaces rf_surveillance 1.x. Version 2.0 is a rebuild. The capture and detection chain from 1.x reported strong signals as scanners and computed device fingerprints from the sensor's own receiver, so its alerts could not be relied on. See Migrating From rf_surveillance below.
+Earshot replaces rf_surveillance 1.x and is a rebuild of it. The capture and detection chain from 1.x reported strong signals as scanners and computed device fingerprints from the sensor's own receiver, so its alerts could not be relied on. See Migrating From rf_surveillance below.
 
 ## What It Detects
 
@@ -79,7 +79,11 @@ The full protocol is in `docs/PROTOCOL.md` and the wire format is the `earshot_p
 
 ## Updates
 
-An enrolled sensor installed with `deploy/install.sh` accepts updates pushed from the console only when they are signed with the Red Cell Security release key. The public key ships as `earshot/release_key.pub`. A build without that file refuses every update. A checkout is never updated in place and is updated with git.
+An enrolled sensor installed with `deploy/install.sh` accepts updates pushed from the console only when they are signed with the Red Cell Security release key. `tools/release.py package` builds and signs a release from the current commit. The public key ships as `earshot/release_key.pub`. A build without that file refuses every update. A checkout is never updated in place and is updated with git.
+
+## Versions
+
+The version is the commit the code was built from, as the seven character id GitHub shows. A git checkout reports its current commit, with `-dirty` appended when it has uncommitted changes. An installed release reports the commit stamped into it at install or packaging time. `--status` prints it and every heartbeat sends it to the console. `version.txt` remains only so rf_surveillance 1.x installs see a change and pull this code.
 
 ## Development
 
@@ -95,7 +99,7 @@ The next sensor features are monitoring profiles, an allowlist, band classificat
 
 ## Migrating From rf_surveillance
 
-The repository was renamed from `rf_surveillance` to `earshot_sensor`. GitHub redirects the old URL. A 1.x install that updates itself pulls 2.0, which no longer reads `rf_config.json` or `rf_detections.db`. Its configuration lives in `data/earshot_sensor.json` and needs to be set up again, and the 1.x detection history does not carry over.
+The repository was renamed from `rf_surveillance` to `earshot_sensor`. GitHub redirects the old URL. A 1.x install that updates itself pulls Earshot, which no longer reads `rf_config.json` or `rf_detections.db`. Its configuration lives in `data/earshot_sensor.json` and needs to be set up again, and the 1.x detection history does not carry over.
 
 ## Legal
 

@@ -21,9 +21,10 @@
 #          lets an installed sensor verify an update without trusting the
 #          console that delivered it.
 #
-#          package builds the release tarball from the files git tracks, signs
-#          the SHA-256 of it and prints the SoftwareTarget record the console
-#          needs to offer the update.
+#          package builds the release tarball from the files git tracks at the
+#          current commit, stamps the commit id into it as COMMIT, signs the
+#          SHA-256 of it and prints the SoftwareTarget record the console needs
+#          to offer the update. The release version is the short commit id.
 #
 # =============================================================================
 
@@ -63,18 +64,27 @@ def keygen(private_path: Path) -> int:
     return 0
 
 
+def _git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(ROOT)] + list(args), capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
 def tracked_files():
-    out = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=True)
-    return [line for line in out.stdout.splitlines()
+    return [line for line in _git("ls-files").splitlines()
             if line and not line.startswith(("tests/", "tools/"))]
 
 
-def package(private_path: Path, version: str, url: str, out_dir: Path) -> int:
-    sys.path.insert(0, str(ROOT))
-    from earshot import SENSOR_VERSION
-    if version != SENSOR_VERSION:
-        print("version {0} does not match earshot.SENSOR_VERSION {1}".format(version, SENSOR_VERSION))
+def package(private_path: Path, url: str, out_dir: Path) -> int:
+    """Package and sign the commit currently checked out.
+
+    The release version is that commit's short id. A dirty working tree is
+    refused, because the package would then contain code no commit describes.
+    """
+    if _git("status", "--porcelain", "--untracked-files=no"):
+        print("the working tree has uncommitted changes, commit them first")
         return 1
+    commit = _git("rev-parse", "HEAD")
+    version = commit[:7]
     if not (ROOT / "earshot" / "release_key.pub").exists():
         print("earshot/release_key.pub is missing, run keygen first")
         return 1
@@ -84,6 +94,11 @@ def package(private_path: Path, version: str, url: str, out_dir: Path) -> int:
     with tarfile.open(archive_path, "w:gz") as archive:
         for name in tracked_files():
             archive.add(str(ROOT / name), arcname=name, recursive=False)
+        stamp = (commit + "\n").encode("ascii")
+        info = tarfile.TarInfo("COMMIT")
+        info.size = len(stamp)
+        info.mode = 0o644
+        archive.addfile(info, io.BytesIO(stamp))
     digest = hashlib.sha256(archive_path.read_bytes()).digest()
     signature = base64.b64encode(key.sign(digest)).decode("ascii")
     record = {"version": version, "url": url or "https://REPLACE/earshot_sensor-{0}.tar.gz".format(version),
@@ -100,13 +115,12 @@ def main() -> int:
     k.add_argument("--private", default="earshot_release.key")
     p = sub.add_parser("package")
     p.add_argument("--private", default="earshot_release.key")
-    p.add_argument("--version", required=True)
     p.add_argument("--url", default="")
     p.add_argument("--out", default="dist")
     args = parser.parse_args()
     if args.command == "keygen":
         return keygen(Path(args.private))
-    return package(Path(args.private), args.version, args.url, Path(args.out))
+    return package(Path(args.private), args.url, Path(args.out))
 
 
 if __name__ == "__main__":

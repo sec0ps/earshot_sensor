@@ -102,6 +102,8 @@ IQ recordings, log bundles and baseline surveys are uploaded as multipart posts 
 
 The sensor never updates itself from a Git repository. The `git reset --hard` update carried over from rf_surveillance 1.0.5 is removed. A release is a package signed with the Red Cell Security release key, which is an Ed25519 key. The signature covers the SHA-256 of the package. The matching public key is built into the sensor.
 
+A sensor's version is the short id of the git commit it was built from, and that id is what the heartbeat reports and what a release's `version` field carries. Releases are installed side by side under their commit id.
+
 The console can tell a sensor which release to install, but the sensor checks the signature against its built-in key before installing anything. A compromised console can therefore move a sensor between legitimately signed releases but cannot push code of its own. A standalone sensor can check for new releases against GitHub releases and applies the same signature check.
 
 ## Time and Position
